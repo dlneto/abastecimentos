@@ -97,6 +97,17 @@
       <div class="ultimo" id="ultimo" aria-live="polite"></div>
 
       <fieldset>
+        <legend>Quem abasteceu? *</legend>
+        <div class="chips" id="quemChips"></div>
+        <div class="hint">Lista da aba “Quem abastece” da planilha. Se a pessoa não estiver cadastrada para o veículo escolhido, aparece um alerta.</div>
+      </fieldset>
+
+      <div class="confirm" id="confirmQuem">
+        <label><input type="checkbox" id="confirmacaoQuem">
+        <span id="confirmQuemText">Confirmo quem abasteceu.</span></label>
+      </div>
+
+      <fieldset>
         <legend>Combustível</legend>
         <div class="chips">
           <label><input type="radio" name="combustivel" value="Alcool" required><span>Álcool</span></label>
@@ -269,7 +280,85 @@ function fetchUltimo(veiculo){
   document.head.appendChild(script);
 }
 form.querySelectorAll('input[name="veiculo"]').forEach(el=>
-  el.addEventListener("change",()=>fetchUltimo(el.value)));
+  el.addEventListener("change",()=>{ fetchUltimo(el.value); checkQuem(); }));
+
+/* Quem abastece: matriz pessoa x veículo da aba "Quem abastece" da
+   planilha, lida pelo endpoint. A cópia abaixo é só reserva para quando
+   a leitura falhar; a planilha manda. */
+const QUEM_FALLBACK = {
+  "Neto":   ["T-Cross","Maxsym","HB20"],
+  "Paola":  ["T-Cross","HB20"],
+  "Giulia": ["Stepway"],
+  "Mari":   ["T-Cross","HB20"],
+  "Dani":   ["Stepway"]
+};
+const QUEM_EMAIL = {
+  "Neto": "dlneto@gmail.com",
+  "Paola": "paolabl@gmail.com",
+  "Giulia": "giuliablisboa@gmail.com"
+};
+let quemMatriz = QUEM_FALLBACK;
+function renderQuem(){
+  const box = $("#quemChips");
+  const atual = (form.querySelector('input[name="quem"]:checked')||{}).value
+    || localStorage.getItem("abast_quem") || "";
+  box.innerHTML = "";
+  Object.keys(quemMatriz).forEach(nome=>{
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio"; input.name = "quem"; input.value = nome;
+    if (nome === atual) input.checked = true;
+    const span = document.createElement("span");
+    span.textContent = nome;
+    label.appendChild(input); label.appendChild(span);
+    box.appendChild(label);
+    input.addEventListener("change",()=>{
+      if (QUEM_EMAIL[nome]) $("#email").value = QUEM_EMAIL[nome];
+      checkQuem();
+    });
+  });
+  checkQuem();
+}
+function quemSelecionado(){
+  const el = form.querySelector('input[name="quem"]:checked');
+  return el ? el.value : "";
+}
+function veiculoSelecionado(){
+  const el = form.querySelector('input[name="veiculo"]:checked');
+  return el ? el.value : "";
+}
+function quemNaoAutorizado(){
+  const quem = quemSelecionado(), veiculo = veiculoSelecionado();
+  if (!quem || !veiculo) return null;
+  const permitidos = quemMatriz[quem];
+  if (!permitidos) return {quem, veiculo, desconhecido:true};
+  if (permitidos.indexOf(veiculo) < 0) return {quem, veiculo, permitidos};
+  return null;
+}
+function checkQuem(){
+  const box = $("#confirmQuem");
+  const problema = quemNaoAutorizado();
+  if (!problema){ box.classList.remove("show"); return; }
+  $("#confirmQuemText").textContent = problema.desconhecido
+    ? "Atenção: "+problema.quem+" não está na lista de quem abastece da planilha. Confira se escolheu a pessoa e o veículo certos ("+problema.veiculo+"), ou confirme para registrar assim mesmo."
+    : "Atenção: "+problema.quem+" não está cadastrado(a) para abastecer o "+problema.veiculo+
+      " na aba “Quem abastece” (veículos de "+problema.quem+": "+(problema.permitidos.join(", ")||"nenhum")+
+      "). Confira se escolheu a pessoa e o veículo certos, ou confirme para registrar assim mesmo.";
+  box.classList.add("show");
+}
+function fetchQuem(){
+  renderQuem();
+  if (!ENDPOINT_URL) return;
+  const cb = "abastQuem"+Date.now();
+  const script = document.createElement("script");
+  window[cb] = (res)=>{ delete window[cb]; script.remove();
+    if (res && res.ok && res.quem && Object.keys(res.quem).length){
+      quemMatriz = res.quem; renderQuem();
+    } };
+  script.onerror = ()=>{ delete window[cb]; script.remove(); };
+  script.src = ENDPOINT_URL+"?quem=1&callback="+cb;
+  document.head.appendChild(script);
+}
 
 /* Divergência entre km parcial e a diferença dos km totais */
 function kmDivergence(){
@@ -343,6 +432,7 @@ remembered.forEach(id=>{
     if (el) el.checked = true;
   }
 });
+fetchQuem();
 const veiculoInicial = form.querySelector('input[name="veiculo"]:checked');
 if (veiculoInicial) fetchUltimo(veiculoInicial.value);
 $("#dataHora").value = localNowValue();
@@ -364,6 +454,8 @@ function collect(){
     identificacaoPosto: String(fd.get("identificacaoPosto")||"").trim(),
     dataHora: String(fd.get("dataHora")||""),
     tanqueCheio: String(fd.get("tanqueCheio")||"Sim"),
+    quem: String(fd.get("quem")||""),
+    confirmacaoQuem: $("#confirmacaoQuem").checked,
     confirmacaoKm: $("#confirmacaoKm").checked,
     confirmacaoExtra: $("#confirmacaoExtra").checked,
     observacoes: String(fd.get("observacoes")||"").trim()
@@ -371,6 +463,13 @@ function collect(){
 }
 function validate(d){
   if (!d.veiculo) return "Escolha o veículo.";
+  if (!d.quem) return "Escolha quem abasteceu.";
+  const quemProblema = quemNaoAutorizado();
+  if (quemProblema && !d.confirmacaoQuem){
+    checkQuem();
+    return "Atenção: "+quemProblema.quem+" não está cadastrado(a) para abastecer o "+quemProblema.veiculo+
+      ". Confira a pessoa e o veículo, ou confirme na caixa amarela para registrar assim mesmo.";
+  }
   if (!d.combustivel) return "Escolha o combustível.";
   if (!(d.kmTotal>0)) return "Informe o km total do odômetro.";
   if (!(d.kmParcial>0) || d.kmParcial>3000) return "Confira o km parcial.";
@@ -425,7 +524,7 @@ form.addEventListener("submit", async (ev)=>{
   if (problem){ showStatus("err", problem); return; }
 
   localStorage.setItem("abast_email", d.email);
-  ["veiculo","combustivel","posto"].forEach(n=>localStorage.setItem("abast_"+n, d[n]));
+  ["veiculo","combustivel","posto","quem"].forEach(n=>localStorage.setItem("abast_"+n, d[n]));
 
   if (!ENDPOINT_URL){
     showStatus("ok","Prévia aprovada no teste: os dados estão válidos. Na versão publicada, este registro cairia na planilha Controle de abastecimento.");
@@ -441,10 +540,10 @@ form.addEventListener("submit", async (ev)=>{
     const found = await verify(d.id, 4);
     if (found){
       showStatus("ok","Abastecimento salvo e confirmado na planilha. Obrigado!");
-      const keep = {email:d.email, veiculo:d.veiculo, combustivel:d.combustivel, posto:d.posto};
+      const keep = {email:d.email, veiculo:d.veiculo, combustivel:d.combustivel, posto:d.posto, quem:d.quem};
       form.reset();
       $("#email").value = keep.email;
-      ["veiculo","combustivel","posto"].forEach(n=>{
+      ["veiculo","combustivel","posto","quem"].forEach(n=>{
         const el=form.querySelector('input[name="'+n+'"][value="'+keep[n]+'"]');
         if (el) el.checked=true;
       });
@@ -452,6 +551,7 @@ form.addEventListener("submit", async (ev)=>{
 if (veiculoInicial) fetchUltimo(veiculoInicial.value);
 $("#dataHora").value = localNowValue();
       refreshSummary();
+      checkQuem();
     } else {
       showStatus("wait","Enviei, mas ainda não consegui confirmar na planilha. Não envie de novo: confira a planilha em alguns minutos ou avise o Davi.");
     }

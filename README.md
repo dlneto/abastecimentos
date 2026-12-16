@@ -18,6 +18,13 @@ site estático no GitHub Pages gravando na planilha **Controle de abastecimento*
   com a confirmação explícita na página (abastecimento anterior não
   registrado / parcial zerado em outro momento) e fica sinalizado na
   coluna Q.
+- Quem abastece: a página pede quem abasteceu, com a lista da aba
+  “Quem abastece” da planilha (Nome × veículo, TRUE/FALSE), lida pelo
+  receptor a cada abertura — editar a aba muda o alerta sem republicar.
+  Se a pessoa não estiver cadastrada para o veículo escolhido, a página
+  alerta na hora do preenchimento e só salva com confirmação explícita;
+  o receptor confere de novo e sinaliza na coluna Q. O nome vai para as
+  observações da linha (“Quem abasteceu: …”).
 - Virtus e Argo saíram da lista; o histórico deles continua na planilha.
 - O formulário do Google e as abas por veículo não são alterados; os
   alertas de revisão (HB20 19.000 km, T-Cross 9.000 km) seguem lendo a

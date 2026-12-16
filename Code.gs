@@ -145,6 +145,36 @@ function lastRecord_(sh, veiculo) {
   return null;
 }
 
+/**
+ * Matriz pessoa x veículo da aba "Quem abastece" (Nome | T-CROSS | Maxym |
+ * HB | Stepway, com TRUE/FALSE). Devolve {nome: [veículos permitidos]}.
+ * A planilha manda: editar a aba muda o alerta sem republicar a página.
+ */
+function quemAbastece_() {
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var sh = ss.getSheetByName('Quem abastece');
+  if (!sh) return {};
+  var values = sh.getDataRange().getValues();
+  if (values.length < 2) return {};
+  var aliases = { 'T-CROSS': 'T-Cross', 'T-Cross': 'T-Cross', 'Maxym': 'Maxsym',
+                  'Maxsym': 'Maxsym', 'HB': 'HB20', 'HB20': 'HB20',
+                  'Stepway': 'Stepway' };
+  var header = values[0].map(function (h) { return aliases[String(h).trim()] || ''; });
+  var matriz = {};
+  for (var i = 1; i < values.length; i++) {
+    var nome = String(values[i][0] || '').trim();
+    if (!nome) continue;
+    var permitidos = [];
+    for (var j = 1; j < header.length; j++) {
+      var v = values[i][j];
+      if (header[j] && (v === true || String(v).toUpperCase() === 'TRUE' || v === 1))
+        permitidos.push(header[j]);
+    }
+    matriz[nome] = permitidos;
+  }
+  return matriz;
+}
+
 function findById_(sh, id) {
   var last = sh.getLastRow();
   if (last < 2 || !id) return 0;
@@ -234,6 +264,31 @@ function doPost(e) {
     }
     alerts = alerts.concat(warnings);
 
+    /* Quem abastece: alerta se a pessoa não estiver cadastrada para o veículo */
+    var quem = String(d.quem || '').trim();
+    if (quem) {
+      var matriz = {};
+      try { matriz = quemAbastece_(); } catch (err) { matriz = {}; }
+      if (Object.keys(matriz).length) {
+        if (!matriz.hasOwnProperty(quem)) {
+          if (!d.confirmacaoQuem) {
+            return json_({ ok: false, error: 'Atenção: ' + quem +
+              ' não está na lista de quem abastece da planilha. Confirme para registrar assim mesmo.' });
+          }
+          alerts.push('Quem abasteceu fora da lista confirmada: ' + quem);
+        } else if (matriz[quem].indexOf(d.veiculo) < 0) {
+          if (!d.confirmacaoQuem) {
+            return json_({ ok: false, error: 'Atenção: ' + quem +
+              ' não está cadastrado(a) para abastecer o ' + d.veiculo +
+              ' (veículos: ' + (matriz[quem].join(', ') || 'nenhum') +
+              '). Confirme para registrar assim mesmo.' });
+          }
+          alerts.push('Quem abasteceu não cadastrado para o veículo, confirmado: ' +
+            quem + ' / ' + d.veiculo);
+        }
+      }
+    }
+
     /* Fecha o período: consumo e custo/km do combustível do posto anterior */
     var apuracao = { posto:'', combustivel:'', km:'', litros:'', consumo:'',
                      custoKm:'', valida:'', custoPeriodo:'' };
@@ -279,7 +334,9 @@ function doPost(e) {
       String(d.identificacaoPosto || '').slice(0, 80), // K
       when,                                         // L data/hora do abastecimento
       d.tanqueCheio === 'Não' ? 'Não' : 'Sim',      // M
-      String(d.observacoes || '').slice(0, 200),    // N
+      ((quem ? 'Quem abasteceu: ' + quem : '') +
+        (quem && d.observacoes ? ' — ' : '') +
+        String(d.observacoes || '')).slice(0, 200), // N
       Math.round((valor / litros) * 1000) / 1000,   // O preço por litro
       String(d.id),                                 // P
       alerts.join('; '),                            // Q
@@ -305,7 +362,12 @@ function doGet(e) {
   var params = (e && e.parameter) || {};
   var callback = params.callback || '';
   var result;
-  if (params.ultimo) {
+  if (params.quem) {
+    /* Matriz pessoa x veículo da aba "Quem abastece", para o alerta da página */
+    var matriz = {};
+    try { matriz = quemAbastece_(); } catch (err) { matriz = {}; }
+    result = { ok: true, quem: matriz };
+  } else if (params.ultimo) {
     /* Último abastecimento do veículo, para a página validar os km */
     var rec = null;
     try { rec = lastRecord_(sheet_(), params.ultimo); } catch (err) { rec = null; }
