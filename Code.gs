@@ -94,7 +94,7 @@ function validate_(d) {
   if (VEICULOS.indexOf(d.veiculo) < 0) return 'Veículo inválido.';
   if (COMBUSTIVEIS.indexOf(d.combustivel) < 0) return 'Combustível inválido.';
   if (POSTOS.indexOf(d.posto) < 0) return 'Posto inválido.';
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.email || ''))) return 'E-mail inválido.';
+  if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.email))) return 'E-mail inválido.';
   var kmTotal = num_(d.kmTotal), kmParcial = num_(d.kmParcial);
   var valor = num_(d.valor), litros = num_(d.litros), painel = num_(d.consumoPainel);
   if (!(kmTotal > 0) || kmTotal > 2000000) return 'Km total inválido.';
@@ -322,7 +322,7 @@ function doPost(e) {
 
     sh.appendRow([
       new Date(),                                   // A carimbo do registro
-      String(d.email).trim(),                       // B e-mail
+      String(d.email || quem || '').trim(),         // B e-mail (ou o nome, sem e-mail na página)
       d.veiculo,                                    // C
       d.combustivel,                                // D
       kmTotal,                                      // E

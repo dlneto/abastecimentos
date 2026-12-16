@@ -35,6 +35,8 @@
     padding:10px 12px;border:1.5px solid var(--line);border-radius:999px;
     font-weight:650;cursor:pointer;background:#fbfcfb;text-align:center}
   .chips input:checked+span{background:var(--brand);border-color:var(--brand);color:#fff}
+  .chips label.nao-permitido span{opacity:.45;border-style:dashed}
+  .chips label.nao-permitido input:checked+span{background:#8a6d00;border-color:#8a6d00;opacity:1}
   .chips input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .field{margin-bottom:14px}
@@ -86,21 +88,22 @@
       <div class="preview" id="previewBanner">Prévia para aprovação — nesta versão o botão ainda não grava na planilha.</div>
 
       <fieldset>
-        <legend>Veículo</legend>
+        <legend>Quem está abastecendo? *</legend>
+        <div class="chips" id="quemChips"></div>
+        <div class="hint">Toque no seu nome. A lista vem da aba “Quem abastece” da planilha.</div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Veículo que vai abastecer *</legend>
         <div class="chips" id="veiculo">
           <label><input type="radio" name="veiculo" value="HB20" required><span>HB20</span></label>
           <label><input type="radio" name="veiculo" value="T-Cross"><span>T-Cross</span></label>
           <label><input type="radio" name="veiculo" value="Maxsym"><span>Maxsym</span></label>
           <label><input type="radio" name="veiculo" value="Stepway"><span>Stepway</span></label>
         </div>
+        <div class="hint" id="veiculoHint">Escolha primeiro quem está abastecendo: os veículos dessa pessoa aparecem destacados.</div>
       </fieldset>
       <div class="ultimo" id="ultimo" aria-live="polite"></div>
-
-      <fieldset>
-        <legend>Quem abasteceu? *</legend>
-        <div class="chips" id="quemChips"></div>
-        <div class="hint">Lista da aba “Quem abastece” da planilha. Se a pessoa não estiver cadastrada para o veículo escolhido, aparece um alerta.</div>
-      </fieldset>
 
       <div class="confirm" id="confirmQuem">
         <label><input type="checkbox" id="confirmacaoQuem">
@@ -183,12 +186,6 @@
         </div>
         <div class="hint">Isso deixa o cálculo de consumo confiável nos abastecimentos parciais.</div>
       </fieldset>
-
-      <div class="field">
-        <label class="lab" for="email">E-mail de quem abasteceu *</label>
-        <input id="email" name="email" type="email" autocomplete="email" placeholder="nome@exemplo.com" required>
-        <div class="hint">Fica lembrado neste aparelho para a próxima vez.</div>
-      </div>
 
       <div class="field">
         <label class="lab" for="observacoes">Observações</label>
@@ -312,10 +309,7 @@ function renderQuem(){
     span.textContent = nome;
     label.appendChild(input); label.appendChild(span);
     box.appendChild(label);
-    input.addEventListener("change",()=>{
-      if (QUEM_EMAIL[nome]) $("#email").value = QUEM_EMAIL[nome];
-      checkQuem();
-    });
+    input.addEventListener("change",checkQuem);
   });
   checkQuem();
 }
@@ -336,6 +330,19 @@ function quemNaoAutorizado(){
   return null;
 }
 function checkQuem(){
+  /* Destaca os veículos da pessoa; os demais ficam esmaecidos, mas
+     continuam tocáveis — é alerta, não impedimento. */
+  const quem = quemSelecionado();
+  const permitidos = quem ? (quemMatriz[quem] || []) : null;
+  form.querySelectorAll('input[name="veiculo"]').forEach(el=>{
+    el.closest("label").classList.toggle("nao-permitido",
+      !!permitidos && permitidos.indexOf(el.value) < 0);
+  });
+  $("#veiculoHint").textContent = !quem
+    ? "Escolha primeiro quem está abastecendo: os veículos dessa pessoa aparecem destacados."
+    : (permitidos && permitidos.length
+      ? "Veículos de "+quem+": "+permitidos.join(", ")+". Os esmaecidos não são dela(e); tocar neles mostra um alerta."
+      : quem+" não tem veículo cadastrado na aba “Quem abastece”.");
   const box = $("#confirmQuem");
   const problema = quemNaoAutorizado();
   if (!problema){ box.classList.remove("show"); return; }
@@ -419,12 +426,8 @@ function checkExtra(){
 form.addEventListener("input", checkExtra);
 form.addEventListener("change", checkExtra);
 
-/* Lembra e-mail, veículo, combustível e posto neste aparelho */
-const remembered = ["email"];
-remembered.forEach(id=>{
-  const v = localStorage.getItem("abast_"+id);
-  if (v) $("#"+id).value = v;
-});
+/* Lembra veículo, combustível e posto neste aparelho
+   (quem abasteceu é lembrado ao montar os botões de nome) */
 ["veiculo","combustivel","posto"].forEach(name=>{
   const v = localStorage.getItem("abast_"+name);
   if (v){
@@ -442,7 +445,7 @@ function collect(){
   const fd = new FormData(form);
   return {
     id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+"-"+Math.random().toString(16).slice(2)),
-    email: String(fd.get("email")||"").trim(),
+    email: QUEM_EMAIL[String(fd.get("quem")||"")] || "",
     veiculo: String(fd.get("veiculo")||""),
     combustivel: String(fd.get("combustivel")||""),
     kmTotal: num(fd.get("kmTotal")),
@@ -486,7 +489,6 @@ function validate(d){
   if (d.valor/d.litros < 1 || d.valor/d.litros > 20) return "Valor e litros não combinam (preço por litro fora do esperado). Confira os dois.";
   if (!d.posto) return "Escolha o posto.";
   if (d.posto==="Outro" && !d.identificacaoPosto) return "Posto \u201cOutro\u201d: escreva a identificação do posto.";
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return "Informe um e-mail válido de quem abasteceu.";
   if (d.dataHora){
     const t = new Date(d.dataHora).getTime();
     if (!Number.isFinite(t) || t > Date.now()+86400000) return "Confira a data e hora do abastecimento.";
@@ -523,7 +525,6 @@ form.addEventListener("submit", async (ev)=>{
   const problem = validate(d);
   if (problem){ showStatus("err", problem); return; }
 
-  localStorage.setItem("abast_email", d.email);
   ["veiculo","combustivel","posto","quem"].forEach(n=>localStorage.setItem("abast_"+n, d[n]));
 
   if (!ENDPOINT_URL){
@@ -540,9 +541,8 @@ form.addEventListener("submit", async (ev)=>{
     const found = await verify(d.id, 4);
     if (found){
       showStatus("ok","Abastecimento salvo e confirmado na planilha. Obrigado!");
-      const keep = {email:d.email, veiculo:d.veiculo, combustivel:d.combustivel, posto:d.posto, quem:d.quem};
+      const keep = {veiculo:d.veiculo, combustivel:d.combustivel, posto:d.posto, quem:d.quem};
       form.reset();
-      $("#email").value = keep.email;
       ["veiculo","combustivel","posto","quem"].forEach(n=>{
         const el=form.querySelector('input[name="'+n+'"][value="'+keep[n]+'"]');
         if (el) el.checked=true;
