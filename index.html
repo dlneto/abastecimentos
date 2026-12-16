@@ -176,6 +176,10 @@
         <input id="identificacaoPosto" name="identificacaoPosto" type="text" maxlength="80" placeholder="Opcional — ex.: Ipiranga Santa Genebra">
       </div>
 
+      <div class="confirm" id="alertOutro">
+        <label><span>⚠️ Você escolheu o posto “Outro”, mas ainda não escreveu a identificação do posto. Escreva o nome dele acima para a gente saber qual posto foi — sem isso não dá para comparar a qualidade do combustível desse posto depois.</span></label>
+      </div>
+
       <div class="field">
         <label class="lab" for="dataHora">Data e hora do abastecimento</label>
         <input id="dataHora" name="dataHora" type="datetime-local">
@@ -431,6 +435,16 @@ function checkExtra(){
 form.addEventListener("input", checkExtra);
 form.addEventListener("change", checkExtra);
 
+/* Alerta: posto "Outro" sem identificação escrita */
+function checkOutro(){
+  const posto = (form.querySelector('input[name="posto"]:checked')||{}).value || "";
+  const ident = $("#identificacaoPosto").value.trim();
+  $("#alertOutro").classList.toggle("show", posto === "Outro" && !ident);
+}
+form.querySelectorAll('input[name="posto"]').forEach(el=>
+  el.addEventListener("change", checkOutro));
+$("#identificacaoPosto").addEventListener("input", checkOutro);
+
 /* Lembra veículo, combustível e posto neste aparelho
    (quem abasteceu é lembrado ao montar os botões de nome) */
 ["veiculo","combustivel","posto"].forEach(name=>{
@@ -441,6 +455,7 @@ form.addEventListener("change", checkExtra);
   }
 });
 fetchQuem();
+checkOutro();
 const veiculoInicial = form.querySelector('input[name="veiculo"]:checked');
 if (veiculoInicial) fetchUltimo(veiculoInicial.value);
 $("#dataHora").value = localNowValue();
@@ -550,6 +565,7 @@ clearBtn.addEventListener("click", ()=>{
   checkQuem();
   checkKm();
   checkExtra();
+  checkOutro();
   refreshSummary();
   $("#dataHora").value = localNowValue();
   showStatus("ok","Dados limpos. Pode preencher de novo, do começo.");
@@ -589,6 +605,7 @@ if (veiculoInicial) fetchUltimo(veiculoInicial.value);
 $("#dataHora").value = localNowValue();
       refreshSummary();
       checkQuem();
+      checkOutro();
     } else {
       showStatus("wait","Enviei, mas ainda não consegui confirmar na planilha. Não envie de novo: confira a planilha em alguns minutos ou avise o Davi.");
     }
