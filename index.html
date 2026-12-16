@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123c33">
+<title>Registrar abastecimento</title>
+<meta name="description" content="Cadastro rápido de abastecimentos na planilha Controle de abastecimento.">
+<style>
+  :root{
+    --bg:#eef3f0; --card:#ffffff; --ink:#17211d; --muted:#66736d;
+    --brand:#123c33; --brand2:#17614f; --accent:#f2b33d; --line:#d9e2dd;
+    --ok:#17614f; --err:#b42318; --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  header{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;
+    padding:calc(22px + env(safe-area-inset-top)) 20px 26px}
+  .wrap{max-width:640px;margin:0 auto}
+  .eyebrow{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:#bfe3d6;font-weight:700}
+  h1{margin:6px 0 6px;font-size:1.85rem;line-height:1.12}
+  header p{margin:0;color:#d8ece4;font-size:.98rem}
+  main{padding:0 14px calc(28px + env(safe-area-inset-bottom))}
+  form{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    margin-top:-14px;padding:18px 16px 20px;box-shadow:0 10px 30px rgba(18,60,51,.10)}
+  fieldset{border:0;margin:0 0 18px;padding:0}
+  legend,label.lab{font-weight:700;font-size:.95rem;margin:0 0 8px;display:block;padding:0}
+  .hint{font-size:.83rem;color:var(--muted);margin-top:5px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips label{flex:1 1 auto}
+  .chips input{position:absolute;opacity:0;pointer-events:none}
+  .chips span{display:flex;align-items:center;justify-content:center;min-height:48px;
+    padding:10px 12px;border:1.5px solid var(--line);border-radius:999px;
+    font-weight:650;cursor:pointer;background:#fbfcfb;text-align:center}
+  .chips input:checked+span{background:var(--brand);border-color:var(--brand);color:#fff}
+  .chips input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .field{margin-bottom:14px}
+  input[type="text"],input[type="email"],input[type="number"],input[type="datetime-local"],textarea,select{
+    width:100%;min-height:52px;border:1.5px solid var(--line);border-radius:12px;
+    padding:12px 13px;font:inherit;font-size:1.05rem;background:#fff;color:var(--ink)}
+  textarea{min-height:76px;resize:vertical}
+  input:focus,textarea:focus,select:focus{outline:3px solid rgba(242,179,61,.55);border-color:var(--brand2)}
+  .summary{display:none;background:#f3f8f5;border:1px solid #cfe3d8;border-radius:14px;
+    padding:13px 14px;margin:2px 0 16px}
+  .summary.show{display:block}
+  .summary b{color:var(--brand)}
+  .summary div{display:flex;justify-content:space-between;gap:14px;padding:3px 0}
+  button[type="submit"]{width:100%;min-height:58px;border:0;border-radius:14px;
+    background:var(--accent);color:#231a05;font:inherit;font-size:1.12rem;font-weight:800;cursor:pointer}
+  button[type="submit"]:disabled{opacity:.55;cursor:wait}
+  .status{display:none;border-radius:14px;padding:14px;margin-top:14px;font-weight:650}
+  .status.show{display:block}
+  .status.ok{background:#e7f4ec;color:var(--ok);border:1px solid #bfe0cc}
+  .status.err{background:#fdf0ee;color:var(--err);border:1px solid #f3c6c0}
+  .status.wait{background:#fff7e0;color:#7a5a00;border:1px solid #f0dda0}
+  .preview{display:none;background:#fff7e0;border:1px solid #f0dda0;color:#7a5a00;
+    border-radius:12px;padding:11px 13px;margin-bottom:16px;font-weight:650;font-size:.92rem}
+  .preview.show{display:block}
+  .ultimo{display:none;background:#f3f8f5;border:1px solid #cfe3d8;border-radius:12px;
+    padding:11px 13px;margin:-6px 0 16px;font-size:.94rem}
+  .ultimo.show{display:block}
+  .confirm{display:none;background:#fff7e0;border:1px solid #f0dda0;border-radius:12px;
+    padding:12px 13px;margin:0 0 16px;font-size:.94rem}
+  .confirm.show{display:block}
+  .confirm label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-weight:600}
+  .confirm input{width:22px;height:22px;flex:0 0 auto;margin-top:1px}
+  footer{max-width:640px;margin:14px auto 0;color:var(--muted);font-size:.86rem;text-align:center;padding:0 16px}
+  @media (max-width:430px){.grid{grid-template-columns:1fr 1fr;gap:10px} h1{font-size:1.65rem}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Controle de abastecimento</div>
+    <h1>Registrar abastecimento</h1>
+    <p>Preencha no posto, em menos de um minuto. O registro cai na mesma planilha de sempre.</p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <form id="form" novalidate>
+      <div class="preview" id="previewBanner">Prévia para aprovação — nesta versão o botão ainda não grava na planilha.</div>
+
+      <fieldset>
+        <legend>Veículo</legend>
+        <div class="chips" id="veiculo">
+          <label><input type="radio" name="veiculo" value="HB20" required><span>HB20</span></label>
+          <label><input type="radio" name="veiculo" value="T-Cross"><span>T-Cross</span></label>
+          <label><input type="radio" name="veiculo" value="Maxsym"><span>Maxsym</span></label>
+          <label><input type="radio" name="veiculo" value="Stepway"><span>Stepway</span></label>
+        </div>
+      </fieldset>
+      <div class="ultimo" id="ultimo" aria-live="polite"></div>
+
+      <fieldset>
+        <legend>Combustível</legend>
+        <div class="chips">
+          <label><input type="radio" name="combustivel" value="Alcool" required><span>Álcool</span></label>
+          <label><input type="radio" name="combustivel" value="Gasolina"><span>Gasolina</span></label>
+          <label><input type="radio" name="combustivel" value="Aditivada"><span>Aditivada</span></label>
+        </div>
+      </fieldset>
+
+      <div class="grid">
+        <div class="field">
+          <label class="lab" for="kmTotal">Km total *</label>
+          <input id="kmTotal" name="kmTotal" type="number" inputmode="numeric" min="0" step="1" placeholder="Ex.: 17648" required>
+        </div>
+        <div class="field">
+          <label class="lab" for="kmParcial">Km parcial *</label>
+          <input id="kmParcial" name="kmParcial" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Ex.: 265,2" required>
+        </div>
+      </div>
+
+      <div class="confirm" id="confirmKm">
+        <label><input type="checkbox" id="confirmacaoKm">
+        <span id="confirmKmText">Confirmo a diferença do km parcial.</span></label>
+      </div>
+
+      <div class="field">
+        <label class="lab" for="consumoPainel">Consumo do painel (km/l)</label>
+        <input id="consumoPainel" name="consumoPainel" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Opcional — ex.: 8,7">
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label class="lab" for="valor">Valor total (R$) *</label>
+          <input id="valor" name="valor" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Ex.: 129,09" required>
+        </div>
+        <div class="field">
+          <label class="lab" for="litros">Litros *</label>
+          <input id="litros" name="litros" type="number" inputmode="decimal" min="0" step="0.001" placeholder="Ex.: 29,54" required>
+        </div>
+      </div>
+
+      <div class="summary" id="summary" aria-live="polite">
+        <div><span>Preço por litro</span><b id="precoLitro">—</b></div>
+        <div><span>Consumo do período (posto anterior)</span><b id="consumoCalc">—</b></div>
+        <div><span>Custo por km do período</span><b id="custoKm">—</b></div>
+      </div>
+
+      <fieldset>
+        <legend>Posto *</legend>
+        <div class="chips">
+          <label><input type="radio" name="posto" value="Dada" required><span>Dada</span></label>
+          <label><input type="radio" name="posto" value="Heitor"><span>Heitor</span></label>
+          <label><input type="radio" name="posto" value="CF"><span>CF</span></label>
+          <label><input type="radio" name="posto" value="Outro"><span>Outro</span></label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label class="lab" for="identificacaoPosto">Identificação do posto</label>
+        <input id="identificacaoPosto" name="identificacaoPosto" type="text" maxlength="80" placeholder="Opcional — ex.: Ipiranga Santa Genebra">
+      </div>
+
+      <div class="field">
+        <label class="lab" for="dataHora">Data e hora do abastecimento</label>
+        <input id="dataHora" name="dataHora" type="datetime-local">
+        <div class="hint">Já vem com agora. Mude só se estiver registrando depois.</div>
+      </div>
+
+      <fieldset>
+        <legend>Completou o tanque?</legend>
+        <div class="chips">
+          <label><input type="radio" name="tanqueCheio" value="Sim" checked><span>Sim, tanque cheio</span></label>
+          <label><input type="radio" name="tanqueCheio" value="Não"><span>Não</span></label>
+        </div>
+        <div class="hint">Isso deixa o cálculo de consumo confiável nos abastecimentos parciais.</div>
+      </fieldset>
+
+      <div class="field">
+        <label class="lab" for="email">E-mail de quem abasteceu *</label>
+        <input id="email" name="email" type="email" autocomplete="email" placeholder="nome@exemplo.com" required>
+        <div class="hint">Fica lembrado neste aparelho para a próxima vez.</div>
+      </div>
+
+      <div class="field">
+        <label class="lab" for="observacoes">Observações</label>
+        <textarea id="observacoes" name="observacoes" maxlength="200" placeholder="Opcional"></textarea>
+      </div>
+
+      <div class="confirm" id="confirmExtra">
+        <label><input type="checkbox" id="confirmacaoExtra">
+        <span id="confirmExtraText">Confirmo os avisos acima.</span></label>
+      </div>
+
+      <button type="submit" id="submitBtn">Salvar abastecimento</button>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+    </form>
+    <footer>Os registros de Virtus e Argo continuam guardados na planilha; eles só saíram desta lista.</footer>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* URL do Web App do Apps Script que grava na planilha.
+   Vazia = modo prévia (não grava). Preenchida na publicação. */
+const ENDPOINT_URL = "";
+
+const $ = (s) => document.querySelector(s);
+const form = $("#form"), statusBox = $("#status"), btn = $("#submitBtn");
+
+function num(v){
+  if (v === "" || v === null || v === undefined) return null;
+  const s = String(v).trim();
+  const n = Number(s.includes(",") ? s.replace(/\./g,"").replace(",",".") : s);
+  return Number.isFinite(n) ? n : null;
+}
+function fmtBRL(n){ return n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}); }
+function showStatus(kind,msg){
+  statusBox.className = "status show " + kind;
+  statusBox.textContent = msg;
+}
+function localNowValue(){
+  const d = new Date(), p = (x)=>String(x).padStart(2,"0");
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes());
+}
+function refreshSummary(){
+  const valor=num($("#valor").value), litros=num($("#litros").value), parcial=num($("#kmParcial").value);
+  const show = (valor>0 && litros>0) || (parcial>0 && litros>0);
+  $("#summary").classList.toggle("show", !!show);
+  $("#precoLitro").textContent = (valor>0 && litros>0) ? fmtBRL(valor/litros)+"/l" : "—";
+  const kmPeriodo = (ultimo && num($("#kmTotal").value)>ultimo.kmTotal)
+    ? num($("#kmTotal").value)-ultimo.kmTotal : parcial;
+  $("#consumoCalc").textContent = (kmPeriodo>0 && litros>0)
+    ? (kmPeriodo/litros).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+" km/l" : "—";
+  $("#custoKm").textContent = (kmPeriodo>0 && litros>0 && ultimo && ultimo.precoLitro)
+    ? fmtBRL(litros*ultimo.precoLitro/kmPeriodo)+"/km" : "—";
+}
+["valor","litros","kmParcial","kmTotal"].forEach(id=>$("#"+id).addEventListener("input",refreshSummary));
+
+/* Último abastecimento do veículo, para validar km total e parcial.
+   Na versão publicada vem da planilha pelo endpoint; na prévia, valores
+   conferidos na planilha em 16/12/2026. */
+const PREVIEW_ULTIMO = {
+  "HB20":    {kmTotal:17648,  data:"14/12/2026", posto:"Dada", combustivel:"Alcool",   precoLitro:129.09/29.54},
+  "T-Cross": {kmTotal:7343,   data:"11/12/2026", posto:"Dada", combustivel:"Alcool",   precoLitro:199.02/46.61},
+  "Maxsym":  {kmTotal:29726,  data:"11/12/2026", posto:"Dada", combustivel:"Gasolina", precoLitro:64.46/10.12},
+  "Stepway": {kmTotal:134649, data:"13/12/2026", posto:"CF",   combustivel:"Alcool",   precoLitro:146.11/37.56}
+};
+let ultimo = null;
+const TOLERANCIA_KM = 2;
+function fmtKm(n){ return n.toLocaleString("pt-BR",{maximumFractionDigits:1}); }
+function showUltimo(){
+  const box = $("#ultimo");
+  if (!ultimo){ box.classList.remove("show"); return; }
+  box.innerHTML = "Último registro deste veículo: <b>"+fmtKm(ultimo.kmTotal)+" km</b>"+
+    (ultimo.data ? " em "+ultimo.data : "")+
+    (ultimo.posto ? ", posto <b>"+ultimo.posto+"</b>" : "")+
+    ". O km total novo precisa ser maior que esse. "+
+    "O consumo e o custo por km do período que fecha agora serão atribuídos a esse posto anterior, que forneceu o combustível consumido.";
+  box.classList.add("show");
+  checkKm();
+}
+function fetchUltimo(veiculo){
+  ultimo = null; showUltimo();
+  if (!ENDPOINT_URL){ ultimo = PREVIEW_ULTIMO[veiculo] || null; showUltimo(); return; }
+  const cb = "abastUlt"+Date.now();
+  const script = document.createElement("script");
+  window[cb] = (res)=>{ delete window[cb]; script.remove();
+    if (res && res.found){ ultimo = res; showUltimo(); } };
+  script.onerror = ()=>{ delete window[cb]; script.remove(); };
+  script.src = ENDPOINT_URL+"?ultimo="+encodeURIComponent(veiculo)+"&callback="+cb;
+  document.head.appendChild(script);
+}
+form.querySelectorAll('input[name="veiculo"]').forEach(el=>
+  el.addEventListener("change",()=>fetchUltimo(el.value)));
+
+/* Divergência entre km parcial e a diferença dos km totais */
+function kmDivergence(){
+  const total=num($("#kmTotal").value), parcial=num($("#kmParcial").value);
+  if (!ultimo || !(total>0) || !(parcial>0)) return null;
+  const esperado = total - ultimo.kmTotal;
+  return {esperado, parcial, diff: Math.abs(parcial-esperado)};
+}
+function checkKm(){
+  const d = kmDivergence();
+  const box = $("#confirmKm");
+  if (!d || d.esperado<=0 || d.diff<=TOLERANCIA_KM){ box.classList.remove("show"); return; }
+  $("#confirmKmText").textContent =
+    "O km parcial ("+fmtKm(d.parcial)+") não bate com a diferença para o abastecimento anterior ("+
+    fmtKm(d.esperado)+" km). Corrija, ou confirme que houve abastecimento não registrado / o parcial foi zerado em outro momento.";
+  box.classList.add("show");
+}
+["kmTotal","kmParcial"].forEach(id=>$("#"+id).addEventListener("input",checkKm));
+
+/* Avisos que pedem confirmação (não bloqueiam de vez) */
+const CAPACIDADE = {"HB20":50, "T-Cross":52, "Stepway":50, "Maxsym":13};
+function extraWarnings(d){
+  const w = [];
+  const consumo = (d.kmParcial>0 && d.litros>0) ? d.kmParcial/d.litros : null;
+  if (consumo){
+    if (d.veiculo==="Maxsym" && (consumo<15 || consumo>40))
+      w.push("consumo calculado de "+consumo.toLocaleString("pt-BR",{maximumFractionDigits:1})+" km/l, fora da faixa esperada da Maxsym (15–40)");
+    if (d.veiculo!=="Maxsym" && (consumo<4 || consumo>20))
+      w.push("consumo calculado de "+consumo.toLocaleString("pt-BR",{maximumFractionDigits:1})+" km/l, fora da faixa esperada de carro (4–20)");
+    if (d.consumoPainel && Math.abs(d.consumoPainel-consumo)/consumo > 0.30)
+      w.push("consumo do painel ("+fmtKm(d.consumoPainel)+" km/l) diverge mais de 30% do calculado ("+consumo.toLocaleString("pt-BR",{maximumFractionDigits:1})+" km/l)");
+  }
+  if (CAPACIDADE[d.veiculo] && d.litros > CAPACIDADE[d.veiculo])
+    w.push(d.litros.toLocaleString("pt-BR")+" litros, acima da capacidade aproximada do tanque ("+CAPACIDADE[d.veiculo]+" l)");
+  if (d.veiculo==="Maxsym" && d.combustivel==="Alcool")
+    w.push("Maxsym com álcool (no histórico ela só usa gasolina)");
+  if (ultimo && d.dataHora && ultimo.data){
+    const [dd,mm,yy] = ultimo.data.split("/").map(Number);
+    const prevDate = new Date(yy, mm-1, dd);
+    const when = new Date(d.dataHora);
+    if (when < prevDate) w.push("data do abastecimento anterior à do último registro ("+ultimo.data+")");
+    const dias = Math.max((when-prevDate)/86400000, 1);
+    const rodado = d.kmTotal - ultimo.kmTotal;
+    if (rodado>0 && rodado/dias > 1500)
+      w.push("salto de "+fmtKm(rodado)+" km desde o último registro, muito alto para o período");
+  }
+  return w;
+}
+function checkExtra(){
+  const box = $("#confirmExtra");
+  let w = [];
+  try { w = extraWarnings(collect()); } catch(e) { w = []; }
+  if (!w.length){ box.classList.remove("show"); return w; }
+  $("#confirmExtraText").textContent = "Confira: " + w.join("; ") + ". Se estiver certo, marque para confirmar.";
+  box.classList.add("show");
+  return w;
+}
+form.addEventListener("input", checkExtra);
+form.addEventListener("change", checkExtra);
+
+/* Lembra e-mail, veículo, combustível e posto neste aparelho */
+const remembered = ["email"];
+remembered.forEach(id=>{
+  const v = localStorage.getItem("abast_"+id);
+  if (v) $("#"+id).value = v;
+});
+["veiculo","combustivel","posto"].forEach(name=>{
+  const v = localStorage.getItem("abast_"+name);
+  if (v){
+    const el = form.querySelector('input[name="'+name+'"][value="'+v+'"]');
+    if (el) el.checked = true;
+  }
+});
+const veiculoInicial = form.querySelector('input[name="veiculo"]:checked');
+if (veiculoInicial) fetchUltimo(veiculoInicial.value);
+$("#dataHora").value = localNowValue();
+if (!ENDPOINT_URL) $("#previewBanner").classList.add("show");
+
+function collect(){
+  const fd = new FormData(form);
+  return {
+    id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+"-"+Math.random().toString(16).slice(2)),
+    email: String(fd.get("email")||"").trim(),
+    veiculo: String(fd.get("veiculo")||""),
+    combustivel: String(fd.get("combustivel")||""),
+    kmTotal: num(fd.get("kmTotal")),
+    kmParcial: num(fd.get("kmParcial")),
+    consumoPainel: num(fd.get("consumoPainel")),
+    posto: String(fd.get("posto")||""),
+    valor: num(fd.get("valor")),
+    litros: num(fd.get("litros")),
+    identificacaoPosto: String(fd.get("identificacaoPosto")||"").trim(),
+    dataHora: String(fd.get("dataHora")||""),
+    tanqueCheio: String(fd.get("tanqueCheio")||"Sim"),
+    confirmacaoKm: $("#confirmacaoKm").checked,
+    confirmacaoExtra: $("#confirmacaoExtra").checked,
+    observacoes: String(fd.get("observacoes")||"").trim()
+  };
+}
+function validate(d){
+  if (!d.veiculo) return "Escolha o veículo.";
+  if (!d.combustivel) return "Escolha o combustível.";
+  if (!(d.kmTotal>0)) return "Informe o km total do odômetro.";
+  if (!(d.kmParcial>0) || d.kmParcial>3000) return "Confira o km parcial.";
+  if (ultimo && d.kmTotal<=ultimo.kmTotal)
+    return "O km total ("+fmtKm(d.kmTotal)+") precisa ser maior que o do abastecimento anterior ("+
+      fmtKm(ultimo.kmTotal)+" km"+(ultimo.data?", em "+ultimo.data:"")+"). Confira se não faltou um dígito.";
+  const div = kmDivergence();
+  if (div && div.diff>TOLERANCIA_KM && !d.confirmacaoKm)
+    return "O km parcial ("+fmtKm(div.parcial)+") não bate com a diferença para o abastecimento anterior ("+
+      fmtKm(div.esperado)+" km). Corrija o parcial ou confirme a diferença na caixa amarela.";
+  if (d.consumoPainel!==null && (d.consumoPainel<=0 || d.consumoPainel>60)) return "Confira o consumo do painel.";
+  if (!(d.valor>0) || d.valor>5000) return "Confira o valor total.";
+  if (!(d.litros>0) || d.litros>300) return "Confira os litros.";
+  if (d.valor/d.litros < 1 || d.valor/d.litros > 20) return "Valor e litros não combinam (preço por litro fora do esperado). Confira os dois.";
+  if (!d.posto) return "Escolha o posto.";
+  if (d.posto==="Outro" && !d.identificacaoPosto) return "Posto \u201cOutro\u201d: escreva a identificação do posto.";
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return "Informe um e-mail válido de quem abasteceu.";
+  if (d.dataHora){
+    const t = new Date(d.dataHora).getTime();
+    if (!Number.isFinite(t) || t > Date.now()+86400000) return "Confira a data e hora do abastecimento.";
+  }
+  const avisos = extraWarnings(d);
+  if (avisos.length && !d.confirmacaoExtra){
+    checkExtra();
+    return "Confira os avisos na caixa amarela e confirme se estiver tudo certo: " + avisos.join("; ") + ".";
+  }
+  return "";
+}
+
+/* Confirma na planilha, pelo ID do registro, que a linha foi gravada */
+function verify(id, tries){
+  return new Promise((resolve)=>{
+    const cb = "abastCb"+Date.now();
+    const script = document.createElement("script");
+    const timer = setTimeout(()=>{ cleanup(); resolve(false); }, 8000);
+    function cleanup(){ clearTimeout(timer); delete window[cb]; script.remove(); }
+    window[cb] = (res)=>{ cleanup(); resolve(!!(res && res.found)); };
+    script.onerror = ()=>{ cleanup(); resolve(false); };
+    script.src = ENDPOINT_URL + "?id="+encodeURIComponent(id)+"&callback="+cb;
+    document.head.appendChild(script);
+  }).then(async (found)=>{
+    if (found || tries<=1) return found;
+    await new Promise(r=>setTimeout(r,2500));
+    return verify(id, tries-1);
+  });
+}
+
+form.addEventListener("submit", async (ev)=>{
+  ev.preventDefault();
+  const d = collect();
+  const problem = validate(d);
+  if (problem){ showStatus("err", problem); return; }
+
+  localStorage.setItem("abast_email", d.email);
+  ["veiculo","combustivel","posto"].forEach(n=>localStorage.setItem("abast_"+n, d[n]));
+
+  if (!ENDPOINT_URL){
+    showStatus("ok","Prévia aprovada no teste: os dados estão válidos. Na versão publicada, este registro cairia na planilha Controle de abastecimento.");
+    return;
+  }
+
+  btn.disabled = true;
+  showStatus("wait","Salvando na planilha…");
+  try{
+    /* text/plain evita o preflight de CORS; a confirmação vem da consulta pelo ID */
+    await fetch(ENDPOINT_URL, {method:"POST", mode:"no-cors",
+      headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(d)});
+    const found = await verify(d.id, 4);
+    if (found){
+      showStatus("ok","Abastecimento salvo e confirmado na planilha. Obrigado!");
+      const keep = {email:d.email, veiculo:d.veiculo, combustivel:d.combustivel, posto:d.posto};
+      form.reset();
+      $("#email").value = keep.email;
+      ["veiculo","combustivel","posto"].forEach(n=>{
+        const el=form.querySelector('input[name="'+n+'"][value="'+keep[n]+'"]');
+        if (el) el.checked=true;
+      });
+      const veiculoInicial = form.querySelector('input[name="veiculo"]:checked');
+if (veiculoInicial) fetchUltimo(veiculoInicial.value);
+$("#dataHora").value = localNowValue();
+      refreshSummary();
+    } else {
+      showStatus("wait","Enviei, mas ainda não consegui confirmar na planilha. Não envie de novo: confira a planilha em alguns minutos ou avise o Davi.");
+    }
+  }catch(e){
+    showStatus("err","Não consegui enviar (sem conexão?). Seus dados continuam na tela — tente de novo quando a internet voltar.");
+  }finally{
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
