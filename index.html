@@ -53,6 +53,10 @@
   button[type="submit"]{width:100%;min-height:58px;border:0;border-radius:14px;
     background:var(--accent);color:#231a05;font:inherit;font-size:1.12rem;font-weight:800;cursor:pointer}
   button[type="submit"]:disabled{opacity:.55;cursor:wait}
+  button.limpar{width:100%;min-height:52px;margin-top:10px;border:1.5px solid var(--line);
+    border-radius:14px;background:#fff;color:var(--muted);font:inherit;font-size:1rem;
+    font-weight:700;cursor:pointer}
+  button.limpar.confirmando{border-color:#f0dda0;background:#fff7e0;color:#7a5a00}
   .status{display:none;border-radius:14px;padding:14px;margin-top:14px;font-weight:650}
   .status.show{display:block}
   .status.ok{background:#e7f4ec;color:var(--ok);border:1px solid #bfe0cc}
@@ -198,6 +202,7 @@
       </div>
 
       <button type="submit" id="submitBtn">Salvar abastecimento</button>
+      <button type="button" class="limpar" id="clearBtn">Limpar dados e preencher de novo</button>
       <div class="status" id="status" role="status" aria-live="polite"></div>
     </form>
     <footer>Os registros de Virtus e Argo continuam guardados na planilha; eles só saíram desta lista.</footer>
@@ -518,6 +523,38 @@ function verify(id, tries){
     return verify(id, tries-1);
   });
 }
+
+/* Limpar tudo para preencher de novo (dois toques, para não apagar sem querer) */
+const clearBtn = $("#clearBtn");
+let clearArmed = false, clearTimer = null;
+clearBtn.addEventListener("click", ()=>{
+  if (!clearArmed){
+    clearArmed = true;
+    clearBtn.classList.add("confirmando");
+    clearBtn.textContent = "Toque de novo para limpar tudo";
+    clearTimer = setTimeout(()=>{
+      clearArmed = false;
+      clearBtn.classList.remove("confirmando");
+      clearBtn.textContent = "Limpar dados e preencher de novo";
+    }, 3500);
+    return;
+  }
+  clearTimeout(clearTimer);
+  clearArmed = false;
+  clearBtn.classList.remove("confirmando");
+  clearBtn.textContent = "Limpar dados e preencher de novo";
+  form.reset();
+  ["quem","veiculo","combustivel","posto"].forEach(n=>localStorage.removeItem("abast_"+n));
+  ultimo = null;
+  showUltimo();
+  checkQuem();
+  checkKm();
+  checkExtra();
+  refreshSummary();
+  $("#dataHora").value = localNowValue();
+  showStatus("ok","Dados limpos. Pode preencher de novo, do começo.");
+  window.scrollTo({top:0, behavior:"smooth"});
+});
 
 form.addEventListener("submit", async (ev)=>{
   ev.preventDefault();
