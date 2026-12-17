@@ -303,11 +303,6 @@ const QUEM_FALLBACK = {
   "Mari":   ["T-Cross","HB20"],
   "Dani":   ["Stepway"]
 };
-const QUEM_EMAIL = {
-  "Neto": "dlneto@gmail.com",
-  "Paola": "paolabl@gmail.com",
-  "Giulia": "giuliablisboa@gmail.com"
-};
 let quemMatriz = QUEM_FALLBACK;
 function renderQuem(){
   const box = $("#quemChips");
@@ -470,7 +465,6 @@ function collect(){
   const fd = new FormData(form);
   return {
     id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+"-"+Math.random().toString(16).slice(2)),
-    email: QUEM_EMAIL[String(fd.get("quem")||"")] || "",
     veiculo: String(fd.get("veiculo")||""),
     combustivel: String(fd.get("combustivel")||""),
     kmTotal: num(fd.get("kmTotal")),
