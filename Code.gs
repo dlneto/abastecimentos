@@ -144,6 +144,45 @@ function lastRecord_(sh, veiculo) {
   return null;
 }
 
+/** Normaliza um posto do histórico para a opção oferecida na página.
+ * Postos fixos (Dada/Heitor/CF) continuam eles mesmos; qualquer outro
+ * nome (posto "Outro" com identificação, ou nome livre do formulário
+ * antigo, ex.: "Serra azul") vira posto "Outro" com a identificação
+ * preenchida, que é o que o receptor aceita gravar. "Outro" sem
+ * identificação não identifica posto nenhum e é ignorado (a opção
+ * genérica "Outro" da página já cobre esse caso). */
+function stationOption_(posto, ident) {
+  posto = String(posto || '').trim();
+  ident = String(ident || '').trim();
+  for (var i = 0; i < POSTOS.length - 1; i++) { // sem o "Outro"
+    if (posto.toLowerCase() === POSTOS[i].toLowerCase())
+      return { rotulo: POSTOS[i], posto: POSTOS[i], identificacao: '' };
+  }
+  var rotulo = (posto.toLowerCase() === 'outro') ? ident : (ident || posto);
+  if (!rotulo || rotulo.toLowerCase() === 'outro') return null;
+  return { rotulo: rotulo, posto: 'Outro', identificacao: rotulo };
+}
+
+/** Até 3 postos distintos mais recentes do veículo, do mais recente
+ * para o mais antigo. A página mostra só esses (último primeiro) mais
+ * a opção genérica "Outro". */
+function recentStations_(sh, veiculo) {
+  var last = sh.getLastRow();
+  if (last < 2) return [];
+  var values = sh.getRange(2, 1, last - 1, 11).getValues(); // A:K
+  var seen = {}, out = [];
+  for (var i = values.length - 1; i >= 0 && out.length < 3; i--) {
+    if (values[i][2] !== veiculo) continue;
+    var opt = stationOption_(values[i][7], values[i][10]);
+    if (!opt) continue;
+    var key = opt.rotulo.toLowerCase();
+    if (seen[key]) continue;
+    seen[key] = true;
+    out.push(opt);
+  }
+  return out;
+}
+
 /**
  * Matriz pessoa x veículo da aba "Quem abastece" (Nome | T-CROSS | Maxym |
  * HB | Stepway, com TRUE/FALSE). Devolve {nome: [veículos permitidos]}.
@@ -368,13 +407,19 @@ function doGet(e) {
     result = { ok: true, quem: matriz };
   } else if (params.ultimo) {
     /* Último abastecimento do veículo, para a página validar os km */
-    var rec = null;
-    try { rec = lastRecord_(sheet_(), params.ultimo); } catch (err) { rec = null; }
+    var rec = null, recentes = [];
+    try {
+      var shUlt = sheet_();
+      rec = lastRecord_(shUlt, params.ultimo);
+      recentes = recentStations_(shUlt, params.ultimo);
+    } catch (err) { rec = null; recentes = []; }
     result = rec
       ? { ok: true, found: true, veiculo: params.ultimo, kmTotal: rec.kmTotal,
           data: rec.data, posto: rec.posto, combustivel: rec.combustivel,
-          precoLitro: rec.precoLitro, tanqueCheio: rec.tanqueCheio }
-      : { ok: true, found: false, veiculo: params.ultimo };
+          precoLitro: rec.precoLitro, tanqueCheio: rec.tanqueCheio,
+          postosRecentes: recentes }
+      : { ok: true, found: false, veiculo: params.ultimo,
+          postosRecentes: recentes };
   } else {
     var row = 0;
     try { row = findById_(sheet_(), params.id); } catch (err) { row = 0; }

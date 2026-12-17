@@ -168,12 +168,8 @@
 
       <fieldset>
         <legend>Posto *</legend>
-        <div class="chips">
-          <label><input type="radio" name="posto" value="Dada" required><span>Dada</span></label>
-          <label><input type="radio" name="posto" value="Heitor"><span>Heitor</span></label>
-          <label><input type="radio" name="posto" value="CF"><span>CF</span></label>
-          <label><input type="radio" name="posto" value="Outro"><span>Outro</span></label>
-        </div>
+        <div class="chips" id="postoChips"></div>
+        <div class="hint" id="postoHint">Escolha o veículo para ver os últimos postos dele, o mais recente primeiro.</div>
       </fieldset>
 
       <div class="field">
@@ -279,12 +275,111 @@ function showUltimo(){
   box.classList.add("show");
   checkKm();
 }
+/* Postos oferecidos: só os 3 últimos postos distintos daquele veículo
+   (o mais recente primeiro) + a opção genérica "Outro". Posto fora da
+   lista fixa (Dada/Heitor/CF) entra como "Outro" com a identificação já
+   preenchida, que é o que o receptor grava.
+   A cópia abaixo, conferida na planilha em 17/12/2026, é reserva para a
+   página já abrir certa e para enquanto o receptor implantado ainda não
+   devolver "postosRecentes": nesse caso o último posto devolvido entra
+   na frente e a reserva completa até 3. Com o receptor novo, a lista
+   dele manda. */
+const POSTOS_FIXOS = ["Dada","Heitor","CF"];
+const POSTOS_RECENTES_RESERVA = {
+  "HB20":    ["Dada","CF",{rotulo:"Ipiranga genebra",posto:"Outro",identificacao:"Ipiranga genebra"}],
+  "T-Cross": ["CF","Dada",{rotulo:"SHELL - C. PRIMAVER",posto:"Outro",identificacao:"SHELL - C. PRIMAVER"}],
+  "Maxsym":  ["Dada",{rotulo:"Serra Azul",posto:"Outro",identificacao:"Serra Azul"},"CF"],
+  "Stepway": ["CF",{rotulo:"Um na Canário",posto:"Outro",identificacao:"Um na Canário"},
+              {rotulo:"Santo Amaro",posto:"Outro",identificacao:"Santo Amaro"}]
+};
+function normalizePosto(entry){
+  if (!entry) return null;
+  if (typeof entry === "string") entry = {rotulo:entry, posto:entry, identificacao:""};
+  const fixo = POSTOS_FIXOS.find(p=>p.toLowerCase()===String(entry.posto||"").trim().toLowerCase());
+  if (fixo) return {rotulo:fixo, posto:fixo, identificacao:""};
+  const rotulo = String(entry.identificacao || entry.rotulo || entry.posto || "").trim();
+  if (!rotulo || rotulo.toLowerCase()==="outro") return null;
+  return {rotulo, posto:"Outro", identificacao:rotulo};
+}
+function mergePostosRecentes(primaria, reserva){
+  const out = [], seen = new Set();
+  [...(primaria||[]), ...(reserva||[])].forEach(entry=>{
+    const opt = normalizePosto(entry);
+    if (!opt || out.length>=3) return;
+    const key = opt.rotulo.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key); out.push(opt);
+  });
+  return out;
+}
+let identAutomatica = false;
+function postoSelecionado(){
+  return form.querySelector('input[name="posto"]:checked');
+}
+function renderPostos(recentes, veiculo){
+  /* Preserva a escolha manual se ela continuar entre as opções do novo
+     veículo (a genérica "Outro" sempre continua, com o texto digitado).
+     Se a opção escolhida não é dos 3 últimos deste veículo, ela é
+     desmarcada em vez de gravar um posto fora da lista oferecida; a
+     identificação preenchida automaticamente por ela é limpa, mas um
+     texto digitado pela pessoa é mantido. */
+  const atual = postoSelecionado();
+  const chaveAtual = atual ? atual.dataset.chave : "";
+  let opcoes = mergePostosRecentes(recentes, []);
+  if (!opcoes.length) /* sem histórico: os fixos, para não travar */
+    opcoes = POSTOS_FIXOS.map(p=>({rotulo:p, posto:p, identificacao:""}));
+  const box = $("#postoChips");
+  box.innerHTML = "";
+  const todas = [...opcoes, {rotulo:"Outro", posto:"Outro", identificacao:"", generico:true}];
+  todas.forEach(opt=>{
+    const chave = opt.generico ? "outro-generico" : opt.rotulo.toLowerCase();
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio"; input.name = "posto"; input.value = opt.posto;
+    input.required = true;
+    input.dataset.chave = chave;
+    input.dataset.identificacao = opt.identificacao || "";
+    if (opt.generico) input.dataset.generico = "1";
+    if (chave === chaveAtual) input.checked = true;
+    const span = document.createElement("span");
+    span.textContent = opt.rotulo;
+    label.appendChild(input); label.appendChild(span);
+    box.appendChild(label);
+    input.addEventListener("change", ()=>{
+      const ident = $("#identificacaoPosto");
+      if (opt.identificacao){ ident.value = opt.identificacao; identAutomatica = true; }
+      else if (identAutomatica){ ident.value = ""; identAutomatica = false; }
+      checkOutro();
+    });
+  });
+  if (chaveAtual && !postoSelecionado() && identAutomatica){
+    $("#identificacaoPosto").value = ""; identAutomatica = false;
+  }
+  $("#postoHint").textContent = veiculo
+    ? "Últimos postos do "+veiculo+", o mais recente primeiro. Posto diferente? Toque em \u201cOutro\u201d e escreva a identificação."
+    : "Escolha o veículo para ver os últimos postos dele, o mais recente primeiro.";
+  checkOutro();
+}
+function renderPostosReserva(veiculo){
+  renderPostos(POSTOS_RECENTES_RESERVA[veiculo] || [], veiculo);
+}
+
+let fetchUltimoSeq = 0;
 function fetchUltimo(veiculo){
+  const seq = ++fetchUltimoSeq;
   ultimo = null; showUltimo();
+  renderPostosReserva(veiculo);
   if (!ENDPOINT_URL){ ultimo = PREVIEW_ULTIMO[veiculo] || null; showUltimo(); return; }
   const cb = "abastUlt"+Date.now();
   const script = document.createElement("script");
   window[cb] = (res)=>{ delete window[cb]; script.remove();
+    if (seq !== fetchUltimoSeq) return; /* resposta de veículo já trocado */
+    if (res && Array.isArray(res.postosRecentes) && res.postosRecentes.length)
+      renderPostos(res.postosRecentes, veiculo);
+    else if (res && res.found && res.posto)
+      /* receptor antigo: último posto na frente, reserva completa até 3 */
+      renderPostos(mergePostosRecentes([res.posto],
+        POSTOS_RECENTES_RESERVA[veiculo] || []), veiculo);
     if (res && res.found){ ultimo = res; showUltimo(); } };
   script.onerror = ()=>{ delete window[cb]; script.remove(); };
   script.src = ENDPOINT_URL+"?ultimo="+encodeURIComponent(veiculo)+"&callback="+cb;
@@ -437,23 +532,40 @@ form.addEventListener("change", checkExtra);
 
 /* Alerta: posto "Outro" sem identificação escrita */
 function checkOutro(){
-  const posto = (form.querySelector('input[name="posto"]:checked')||{}).value || "";
+  const el = postoSelecionado();
   const ident = $("#identificacaoPosto").value.trim();
-  $("#alertOutro").classList.toggle("show", posto === "Outro" && !ident);
+  $("#alertOutro").classList.toggle("show",
+    !!el && el.value === "Outro" && !ident);
 }
-form.querySelectorAll('input[name="posto"]').forEach(el=>
-  el.addEventListener("change", checkOutro));
-$("#identificacaoPosto").addEventListener("input", checkOutro);
+$("#identificacaoPosto").addEventListener("input", ()=>{
+  identAutomatica = false;
+  checkOutro();
+});
 
 /* Lembra veículo, combustível e posto neste aparelho
    (quem abasteceu é lembrado ao montar os botões de nome) */
-["veiculo","combustivel","posto"].forEach(name=>{
+["veiculo","combustivel"].forEach(name=>{
   const v = localStorage.getItem("abast_"+name);
   if (v){
     const el = form.querySelector('input[name="'+name+'"][value="'+v+'"]');
     if (el) el.checked = true;
   }
 });
+renderPostosReserva(veiculoSelecionado());
+(function restaurarPosto(){
+  const posto = localStorage.getItem("abast_posto") || "";
+  const ident = localStorage.getItem("abast_postoIdent") || "";
+  if (!posto) return;
+  const opcoes = [...form.querySelectorAll('input[name="posto"]')];
+  const el = opcoes.find(o=>o.value===posto &&
+      (o.dataset.identificacao||"")===ident)
+    || opcoes.find(o=>o.value===posto && o.dataset.generico)
+    || opcoes.find(o=>o.value===posto);
+  if (!el) return;
+  el.checked = true;
+  if (ident){ $("#identificacaoPosto").value = ident;
+    identAutomatica = !!el.dataset.identificacao; }
+})();
 fetchQuem();
 checkOutro();
 const veiculoInicial = form.querySelector('input[name="veiculo"]:checked');
@@ -558,7 +670,9 @@ clearBtn.addEventListener("click", ()=>{
   clearBtn.classList.remove("confirmando");
   clearBtn.textContent = "Limpar dados e preencher de novo";
   form.reset();
-  ["quem","veiculo","combustivel","posto"].forEach(n=>localStorage.removeItem("abast_"+n));
+  ["quem","veiculo","combustivel","posto","postoIdent"].forEach(n=>localStorage.removeItem("abast_"+n));
+  identAutomatica = false;
+  renderPostos([], "");
   ultimo = null;
   showUltimo();
   checkQuem();
@@ -578,6 +692,8 @@ form.addEventListener("submit", async (ev)=>{
   if (problem){ showStatus("err", problem); return; }
 
   ["veiculo","combustivel","posto","quem"].forEach(n=>localStorage.setItem("abast_"+n, d[n]));
+  localStorage.setItem("abast_postoIdent",
+    d.posto==="Outro" ? d.identificacaoPosto : "");
 
   if (!ENDPOINT_URL){
     showStatus("ok","Prévia aprovada no teste: os dados estão válidos. Na versão publicada, este registro cairia na planilha Controle de abastecimento.");
@@ -593,12 +709,22 @@ form.addEventListener("submit", async (ev)=>{
     const found = await verify(d.id, 4);
     if (found){
       showStatus("ok","Abastecimento salvo e confirmado na planilha. Obrigado!");
-      const keep = {veiculo:d.veiculo, combustivel:d.combustivel, posto:d.posto, quem:d.quem};
+      const keep = {veiculo:d.veiculo, combustivel:d.combustivel, quem:d.quem};
+      const keepPostoChave = (postoSelecionado()||{}).dataset
+        ? postoSelecionado().dataset.chave : "";
       form.reset();
-      ["veiculo","combustivel","posto","quem"].forEach(n=>{
+      ["veiculo","combustivel","quem"].forEach(n=>{
         const el=form.querySelector('input[name="'+n+'"][value="'+keep[n]+'"]');
         if (el) el.checked=true;
       });
+      renderPostosReserva(keep.veiculo);
+      const postoEl = [...form.querySelectorAll('input[name="posto"]')]
+        .find(o=>o.dataset.chave===keepPostoChave);
+      if (postoEl){ postoEl.checked = true;
+        if (postoEl.dataset.identificacao){
+          $("#identificacaoPosto").value = postoEl.dataset.identificacao;
+          identAutomatica = true;
+        } }
       const veiculoInicial = form.querySelector('input[name="veiculo"]:checked');
 if (veiculoInicial) fetchUltimo(veiculoInicial.value);
 $("#dataHora").value = localNowValue();

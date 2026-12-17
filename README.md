@@ -25,6 +25,20 @@ site estático no GitHub Pages gravando na planilha **Controle de abastecimento*
   alerta na hora do preenchimento e só salva com confirmação explícita;
   o receptor confere de novo e sinaliza na coluna Q. O nome vai para as
   observações da linha (“Quem abasteceu: …”).
+- Posto: ao escolher o veículo, a página oferece só os 3 últimos postos
+  distintos daquele veículo (o mais recente primeiro) mais a opção
+  genérica “Outro” — os postos fixos que não estejam entre os 3 últimos
+  não aparecem. Posto fora da lista fixa (Dada/Heitor/CF), como um
+  “Outro” identificado ou nome livre do formulário antigo, entra como
+  “Outro” com a identificação já preenchida. A lista vem do receptor
+  (`?ultimo=<veículo>` devolve também `postosRecentes`, até 3); a página
+  guarda uma reserva conferida na planilha para abrir certa e para
+  enquanto o receptor implantado for a versão anterior (aí o último
+  posto devolvido entra na frente e a reserva completa até 3). Trocar de
+  veículo preserva a escolha manual se ela continuar entre as opções
+  (a genérica “Outro” sempre continua, com o texto digitado); se não
+  continuar, a escolha é desmarcada em vez de gravar posto fora da
+  lista oferecida.
 - Virtus e Argo saíram da lista; o histórico deles continua na planilha.
 - O formulário do Google e as abas por veículo não são alterados; os
   alertas de revisão (HB20 19.000 km, T-Cross 9.000 km) seguem lendo a
@@ -40,6 +54,11 @@ site estático no GitHub Pages gravando na planilha **Controle de abastecimento*
    que não grava).
 4. Publicar `index.html` no GitHub Pages e testar com um registro real
    no celular, conferindo a linha nova na planilha.
+5. Ao alterar `Code.gs`, colar o conteúdo novo no projeto Apps Script
+   “Abastecimentos - receptor” e reimplantar como nova versão do mesmo
+   app da Web (a URL `/exec` não muda). Sem isso, o receptor antigo
+   continua gravando normalmente, mas a página usa a reserva de postos
+   recentes em vez da lista viva da planilha.
 
 ## Consumo e custo por km por posto
 
